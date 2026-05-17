@@ -85,6 +85,7 @@ void play_note(uint16_t frecventa, uint8_t volum_procent) {
     buzzer_pornit();
 }
 
+// folosind anunmite frecvente generez un sunet de timp bun
 void sunetTimpBun() {
     play_note(1319, 90); _delay_ms(120); 
     play_note(1568, 90); _delay_ms(120); 
@@ -92,19 +93,17 @@ void sunetTimpBun() {
     play_note(2093, 90); _delay_ms(120); 
     play_note(2349, 90); _delay_ms(120); 
     play_note(3136, 90); _delay_ms(120);
-    
     buzzer_oprit();
 }
 
+// la fel si aici dar pentru sunet de timp mai slab
 void sunetTimpRau() {
     play_note(300, 90); 
     _delay_ms(300);             
     buzzer_oprit(); _delay_ms(30); 
-    
     play_note(250, 90); 
     _delay_ms(300);             
     buzzer_oprit(); _delay_ms(30);
-    
     play_note(200, 90); 
     _delay_ms(600);             
     buzzer_oprit();
@@ -123,18 +122,20 @@ int main(void) {
     uint32_t interval_curent = 1000;
     uint32_t timp_start_reactie = 0;    
     
-    USART0_print("Sistem Bluetooth Activat\n");
+    USART0_print("Conectat la Bluetooth\n");
     char buf[20];
     uint32_t idx = 0;
 
     while (1) {
         uint32_t timp_acum = millis();
 
+        // citesc ceea ce primesc de pe aplicatia mobila
         if((UCSR0A & (1 << RXC0))){
             char c = USART0_receive();
             if(c == '\n' || c == '\r'){
                 buf[idx] = '\0';
                 idx = 0;
+                // daca primesc start incep jocul
                 if(strcmp(buf, "START") == 0){
                     if (joc_pornit == 0) {
                         USART0_print("PREGATIRE\n");
@@ -149,6 +150,8 @@ int main(void) {
             }
         }
 
+        // daca am pornit jocul, adica satrea 1, ledurile incep sa se apinda succesiv
+        // la fiecare aprindere generandu-se si un semnal sonor
         if (joc_pornit == 1) {
             if (timp_acum - timp_ultima_schimbare >= interval_curent) {
                 if (index_led < 4) {
@@ -158,12 +161,13 @@ int main(void) {
                     buzzer_oprit();
 
                     index_led++;
-                    if (index_led == 4) {
+                    if (index_led == 4) { // daca am ajuns la ledul 4 geenrez un timp random in care sa se stinga
                         interval_curent = 1000 + (rand() % 3001); 
                     } else {
                         interval_curent = 1000; 
                     }
                 } else {
+                    // daca toate ledurile sunt pornite, le sting
                     PORTB &= ~((1 << PB0) | (1 << PB1) | (1 << PB2) | (1 << PB4));
                     USART0_print("START\n");
                     //play_note(1000, 50); 
@@ -180,6 +184,7 @@ int main(void) {
             timp_start_debounce = timp_acum; 
         }
 
+        // logica pentru debounce
         if (debounce_activ && (timp_acum - timp_start_debounce >= 40)) {
             if (!(PIND & (1 << PD2))) {
                if (joc_pornit == 0) {
@@ -189,7 +194,8 @@ int main(void) {
                     index_led = 0;                  
                     timp_ultima_schimbare = timp_acum; 
                 } else if (joc_pornit == 1) {
-                    USART0_print("Ai apasat inainte de start! PENALIZARE!\n\n");
+                    USART0_print("Ai apasat inainte de start\n");
+                    // sting toate ledurile in acest caz
                     PORTB &= ~((1 << PB0) | (1 << PB1) | (1 << PB2) | (1 << PB4)); 
                     play_note(150, 90);
                     _delay_ms(500); 
